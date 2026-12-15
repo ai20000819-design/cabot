@@ -385,6 +385,18 @@ function nextTurn(room) {
     }
 }
 
+function resumeCpuTurnIfNeeded(room, delay = 900) {
+    if (room.phase !== 'PLAYING' || room.subState !== 'TURN_IDLE') return;
+    const curTurnPlayer = room.players[room.turnIdx];
+    if (!curTurnPlayer || !curTurnPlayer.isCpu) return;
+    clearCpuTimers(room);
+    if (room.cpuPhase === 'AFTER_MATCH') {
+        addCpuTimer(room, () => cpuMainAction(room, curTurnPlayer), delay);
+    } else if (room.cpuPhase === 'BEFORE_MAIN') {
+        addCpuTimer(room, () => cpuTurn(room, curTurnPlayer), delay);
+    }
+}
+
 function finishTurn(room) {
     if (room.phase !== 'PLAYING') return;
     clearCpuTimers(room);
@@ -498,8 +510,8 @@ function performSwap(room, p1, c1, p2, c2, callback, isAbility = false, peekerId
     };
 
     if (isAbility && !skipPreHighlight) {
-        addCardEffect(card1, 'swap-highlight', 900);
-        addCardEffect(card2, 'swap-highlight', 900);
+        addCardEffect(room, card1, 'swap-highlight', 900);
+        addCardEffect(room, card2, 'swap-highlight', 900);
         broadcastEvent(room, 'toast', { msg: `交換予告: ${p1Data.name}(${c1 + 1}番) ⇄ ${p2Data.name}(${c2 + 1}番)`, dur: 1800 });
         broadcastState(room);
         addRoomTimer(room, runFlight, 850);
@@ -592,6 +604,7 @@ function cpuTurn(room, p) {
                     addRoomTimer(room, () => endRoundProcess(room), 1500);
                 } else {
                     room.subState = 'TURN_IDLE';
+                    room.cpuPhase = 'AFTER_MATCH';
                     scheduleInterruptCheck(room, 250);
                     addCpuTimer(room, () => cpuMainAction(room, p), 750);
                 }
@@ -608,6 +621,7 @@ function cpuTurn(room, p) {
                 addCpuTimer(room, () => {
                     if (room.phase !== 'PLAYING') return;
                     room.subState = 'TURN_IDLE';
+                    room.cpuPhase = 'AFTER_MATCH';
                     cpuMainAction(room, p);
                 }, 1100);
             }, 600);
@@ -619,7 +633,7 @@ function cpuTurn(room, p) {
 }
 
 function cpuMainAction(room, p) {
-    if (room.phase !== 'PLAYING' || room.turnIdx !== p.idx) return;
+    if (room.phase !== 'PLAYING' || room.turnIdx !== p.idx || room.subState !== 'TURN_IDLE') return;
     if (p.hand.length === 0) return endRoundProcess(room);
     if (!ensureDeckOrEnd(room)) return endRoundProcess(room);
 
@@ -955,6 +969,9 @@ function executeCpuInterruptMatch(room, pIdx, cIdx) {
     const prevSub = room.subState;
     const hadNextTurn = (room.nextTurnTimer !== null);
     if (hadNextTurn) { clearTimeout(room.nextTurnTimer); room.nextTurnTimer = null; }
+    if (prevSub === 'TURN_IDLE' && room.players[room.turnIdx] && room.players[room.turnIdx].isCpu) {
+        clearCpuTimers(room);
+    }
     room.subState = 'BUSY';
 
     room.discard.push(card);
@@ -978,7 +995,11 @@ function executeCpuInterruptMatch(room, pIdx, cIdx) {
         } else {
             room.subState = prevSub;
             broadcastState(room);
-            if (hadNextTurn || prevSub === 'BETWEEN_TURNS') scheduleNextTurn(room, 900);
+            if (hadNextTurn || prevSub === 'BETWEEN_TURNS') {
+                scheduleNextTurn(room, 900);
+            } else {
+                resumeCpuTurnIfNeeded(room, 850);
+            }
             scheduleInterruptCheck(room, 300);
         }
     }, 750);
@@ -1000,6 +1021,9 @@ function executeCpuOpponentInterrupt(room, cpu, oppIdx, oppSlot) {
     const prevSub = room.subState;
     const hadNextTurn = (room.nextTurnTimer !== null);
     if (hadNextTurn) { clearTimeout(room.nextTurnTimer); room.nextTurnTimer = null; }
+    if (prevSub === 'TURN_IDLE' && room.players[room.turnIdx] && room.players[room.turnIdx].isCpu) {
+        clearCpuTimers(room);
+    }
     room.subState = 'BUSY';
 
     addCardEffect(room, card, 'swap-highlight', 700);
@@ -1013,8 +1037,12 @@ function executeCpuOpponentInterrupt(room, cpu, oppIdx, oppSlot) {
         const curGiftIdx = cpu.hand.indexOf(giftCard);
         if (curOppIdx === -1 || curGiftIdx === -1) {
             room.subState = prevSub;
-            if (hadNextTurn || prevSub === 'BETWEEN_TURNS') scheduleNextTurn(room, 800);
             broadcastState(room);
+            if (hadNextTurn || prevSub === 'BETWEEN_TURNS') {
+                scheduleNextTurn(room, 800);
+            } else {
+                resumeCpuTurnIfNeeded(room, 850);
+            }
             return;
         }
 
@@ -1049,7 +1077,11 @@ function executeCpuOpponentInterrupt(room, cpu, oppIdx, oppSlot) {
             } else {
                 room.subState = prevSub;
                 broadcastState(room);
-                if (hadNextTurn || prevSub === 'BETWEEN_TURNS') scheduleNextTurn(room, 900);
+                if (hadNextTurn || prevSub === 'BETWEEN_TURNS') {
+                    scheduleNextTurn(room, 900);
+                } else {
+                    resumeCpuTurnIfNeeded(room, 850);
+                }
                 scheduleInterruptCheck(room, 300);
             }
         }, 720);
@@ -1463,10 +1495,7 @@ io.on('connection', (socket) => {
                 } else {
                     room.subState = 'TURN_IDLE';
                     broadcastState(room);
-                    const curTurnPlayer = room.players[room.turnIdx];
-                    if (curTurnPlayer.isCpu) {
-                        addCpuTimer(room, () => cpuTurn(room, curTurnPlayer), 900);
-                    }
+                    resumeCpuTurnIfNeeded(room, 900);
                     scheduleInterruptCheck(room, 350);
                 }
             }, 680);
@@ -1532,8 +1561,7 @@ io.on('connection', (socket) => {
                 if (wasBetweenTurns) {
                     scheduleNextTurn(room, 1200);
                 } else if (wasCpuTurnIdle) {
-                    const curCpu = room.players[room.turnIdx];
-                    addCpuTimer(room, () => cpuTurn(room, curCpu), 1100);
+                    resumeCpuTurnIfNeeded(room, 1000);
                 }
                 scheduleInterruptCheck(room, 400);
             } else {
