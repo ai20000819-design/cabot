@@ -2,55 +2,76 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Cabot Online V11</title>
     <style>
         :root {
-            --bg-color: #263238;
-            --card-width: 60px;
-            --card-height: 84px;
+            --bg-color: #1e272c;
+            --card-w: 62px;
+            --card-h: 88px;
+            --side-w: 52px;
+            --side-h: 74px;
+            --top-w: 54px;
+            --top-h: 76px;
+            --pile-w: 62px;
+            --pile-h: 88px;
             --highlight-color: #ffeb3b;
             --accent-color: #00bcd4;
             --ability-color: #d500f9;
         }
         @media (max-width: 720px) {
-            :root { --card-width: 48px; --card-height: 68px; }
+            :root {
+                --card-w: 56px;
+                --card-h: 78px;
+                --side-w: 36px;
+                --side-h: 50px;
+                --top-w: 44px;
+                --top-h: 62px;
+                --pile-w: 52px;
+                --pile-h: 74px;
+            }
         }
+        * { box-sizing: border-box; }
         body {
             font-family: 'Segoe UI', sans-serif;
             background-color: var(--bg-color);
             color: white; margin: 0;
-            display: flex; flex-direction: column;
-            height: 100vh; overflow: hidden; user-select: none;
+            display: grid;
+            grid-template-rows: auto 1fr;
+            height: 100dvh;
+            width: 100vw;
+            overflow: hidden;
+            user-select: none;
         }
 
+        /* --- オーバーレイ（ロビー・リザルト） --- */
         .overlay-screen {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            position: fixed; inset: 0;
             background: rgba(0,0,0,0.92);
             display: flex; flex-direction: column;
             justify-content: center; align-items: center; z-index: 1000;
             backdrop-filter: blur(5px);
+            padding: 12px;
         }
         .setup-box {
-            background: #37474f; padding: 28px 32px; border-radius: 16px; text-align: center;
+            background: #37474f; padding: 24px 22px; border-radius: 16px; text-align: center;
             box-shadow: 0 10px 40px rgba(0,0,0,0.6); border: 1px solid #546e7a;
-            max-width: 92%; width: 500px; max-height: 92vh; overflow-y: auto;
+            width: 100%; max-width: 500px; max-height: 92dvh; overflow-y: auto;
         }
         h1, h2 { color: var(--highlight-color); margin-top: 0; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
 
         button {
             cursor: pointer; background: var(--highlight-color); border: none; color: #333;
-            font-weight: bold; border-radius: 6px; padding: 10px 18px; font-size: 15px;
-            transition: 0.2s; margin: 5px;
+            font-weight: bold; border-radius: 6px; padding: 10px 18px; font-size: 14px;
+            transition: 0.2s; margin: 4px;
         }
-        button:hover { background: #fff176; transform: scale(1.04); box-shadow: 0 0 12px var(--highlight-color); }
+        button:hover { background: #fff176; transform: scale(1.03); }
         button.btn-secondary { background: #546e7a; color: #fff; }
-        button.btn-secondary:hover { background: #607d8b; box-shadow: 0 0 10px rgba(255,255,255,0.25); }
         button.btn-accent { background: var(--accent-color); color: #111; }
 
         .form-section {
-            background: rgba(0,0,0,0.28); padding: 14px; border-radius: 10px;
-            margin: 12px 0; text-align: left; font-size: 14px;
+            background: rgba(0,0,0,0.28); padding: 12px; border-radius: 10px;
+            margin: 10px 0; text-align: left; font-size: 14px;
         }
         .form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; }
         input[type="text"], input[type="number"], select {
@@ -59,264 +80,302 @@
         }
 
         .lobby-code {
-            font-size: 32px; font-weight: 900; letter-spacing: 6px;
+            font-size: 28px; font-weight: 900; letter-spacing: 5px;
             color: var(--accent-color); background: rgba(0,0,0,0.45);
-            padding: 10px 22px; border-radius: 10px; display: inline-block; margin: 8px 0;
+            padding: 8px 18px; border-radius: 10px; display: inline-block;
             border: 2px dashed var(--accent-color);
         }
-        .member-list { list-style: none; padding: 0; margin: 12px 0; }
+        .member-list { list-style: none; padding: 0; margin: 10px 0; }
         .member-list li {
-            background: rgba(255,255,255,0.08); padding: 8px 14px; margin: 6px 0;
+            background: rgba(255,255,255,0.08); padding: 8px 12px; margin: 6px 0;
             border-radius: 6px; display: flex; justify-content: space-between; align-items: center;
         }
 
         .score-table {
-            width: 100%; border-collapse: collapse; margin: 14px 0;
-            background: rgba(0,0,0,0.3); border-radius: 8px; overflow: hidden; font-size: 13px;
+            width: 100%; border-collapse: collapse; margin: 12px 0;
+            background: rgba(0,0,0,0.3); border-radius: 8px; overflow: hidden; font-size: 12px;
         }
-        .score-table th, .score-table td { padding: 8px 6px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .score-table th, .score-table td { padding: 7px 4px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.1); }
         .score-table th { background: rgba(255,255,255,0.1); color: var(--accent-color); }
         .winner-row { background: rgba(255, 235, 59, 0.2); font-weight: bold; color: var(--highlight-color); }
-        .mini-card-list { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+        .mini-card-list { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
         .mini-chip {
-            display: inline-block; padding: 2px 5px; border-radius: 4px;
-            background: #eceff1; color: #212121; font-size: 11px; font-weight: bold;
+            display: inline-block; padding: 2px 4px; border-radius: 4px;
+            background: #eceff1; color: #212121; font-size: 10px; font-weight: bold;
         }
         .mini-chip.red { color: #d32f2f; }
         .mini-chip.bonus { background: #c8e6c9; border: 1px solid #4caf50; }
 
+        /* --- 上部ヘッダー（完全独立行） --- */
         #top-bar {
-            position: absolute; top: 10px; left: 10px; z-index: 160;
-            display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 6px 10px; background: rgba(0,0,0,0.45);
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            gap: 6px; flex-wrap: wrap; z-index: 160;
         }
+        .hud-group { display: flex; gap: 6px; align-items: center; }
         .hud-pill {
-            background: rgba(0,0,0,0.68); padding: 6px 12px; border-radius: 8px;
-            font-size: 13px; color: #eceff1; border: 1px solid rgba(255,255,255,0.15);
+            background: rgba(255,255,255,0.08); padding: 4px 9px; border-radius: 6px;
+            font-size: 12px; color: #eceff1; border: 1px solid rgba(255,255,255,0.12);
         }
         .hud-btn {
-            background: rgba(0,0,0,0.68); color: #fff; border: 1px solid rgba(255,255,255,0.25);
-            padding: 6px 11px; border-radius: 8px; font-size: 12px; margin: 0;
+            background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2);
+            padding: 4px 9px; border-radius: 6px; font-size: 12px; margin: 0;
         }
-        .hud-btn:hover { background: rgba(255,255,255,0.15); box-shadow: none; transform: none; }
+        .hud-btn:hover { background: rgba(255,255,255,0.2); transform: none; }
 
-        #game-area { flex: 1; position: relative; width: 100%; height: 100%; transition: filter 0.3s; }
-        body.mode-gift #game-area { filter: brightness(0.4); }
-        body.mode-gift #p0 { filter: brightness(1) !important; z-index: 2000; }
+        /* --- メインゲーム盤面（CSS Gridで絶対重ならない） --- */
+        #game-area {
+            display: grid;
+            grid-template-rows: auto 1fr auto auto;
+            grid-template-columns: auto 1fr auto;
+            grid-template-areas:
+                "top    top    top"
+                "left   center right"
+                "toast  toast  toast"
+                "bottom bottom bottom";
+            padding: 6px;
+            gap: 4px;
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            position: relative;
+        }
+        body.mode-gift #p1,
+        body.mode-gift #p2,
+        body.mode-gift #p3,
+        body.mode-gift #center-table {
+            opacity: 0.25;
+            pointer-events: none;
+        }
 
         .player-area {
-            position: absolute; display: flex; flex-direction: column; align-items: center;
-            padding: 8px 10px; border-radius: 15px; transition: all 0.3s;
-            pointer-events: none; z-index: 10;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 5px 6px; border-radius: 12px; transition: background 0.3s, box-shadow 0.3s;
         }
         .player-area.active-turn {
             background: rgba(255, 255, 255, 0.05);
-            box-shadow: 0 0 20px var(--highlight-color), inset 0 0 5px var(--highlight-color);
+            box-shadow: 0 0 14px rgba(255, 235, 59, 0.65), inset 0 0 4px var(--highlight-color);
             border: 1px solid var(--highlight-color);
         }
-        #p0 { bottom: 10px; left: 50%; transform: translateX(-50%); }
-        #p1 { top: 52%; left: 10px; transform: translateY(-50%); }
-        #p2 { top: 46px; left: 50%; transform: translateX(-50%); }
-        #p3 { top: 52%; right: 10px; transform: translateY(-50%); }
+        #p0 { grid-area: bottom; justify-self: center; }
+        #p1 { grid-area: left; align-self: center; }
+        #p2 { grid-area: top; justify-self: center; }
+        #p3 { grid-area: right; align-self: center; }
 
-        .hand { display: flex; gap: 8px; perspective: 1000px; min-height: var(--card-height); justify-content: center; }
-        #p1 .hand, #p3 .hand { flex-wrap: wrap; max-width: calc(var(--card-width) * 3 + 24px); }
-        #p0 .hand, #p2 .hand { flex-wrap: wrap; max-width: 92vw; }
+        .hand { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+        #p1 .hand, #p3 .hand {
+            gap: 4px;
+            max-width: calc(var(--side-w) * 2 + 6px);
+        }
+        #p2 .hand { gap: 5px; max-width: 96vw; }
+        #p0 .hand { gap: 7px; max-width: 96vw; }
 
         .turn-badge {
             background: var(--highlight-color); color: #333;
-            font-size: 11px; font-weight: bold; padding: 2px 8px; border-radius: 10px;
-            margin-bottom: 4px; opacity: 0; transition: opacity 0.3s;
+            font-size: 10px; font-weight: bold; padding: 1px 7px; border-radius: 10px;
+            margin-bottom: 3px; opacity: 0; transition: opacity 0.2s;
         }
         .active-turn .turn-badge { opacity: 1; }
-        .player-name { font-size: 12px; color: #b0bec5; margin-top: 4px; background: rgba(0,0,0,0.6); padding: 2px 8px; border-radius: 4px; }
+        .player-name {
+            font-size: 11px; color: #cfd8dc; margin-top: 3px;
+            background: rgba(0,0,0,0.55); padding: 1px 7px; border-radius: 4px;
+            white-space: nowrap;
+        }
         .offline-tag { color: #ff5252; font-weight: bold; }
 
+        /* --- カードサイズをエリア別に最適化 --- */
         .card {
-            pointer-events: auto;
-            width: var(--card-width); height: var(--card-height);
+            width: var(--card-w); height: var(--card-h);
             background-color: white; border-radius: 6px; color: black;
             display: flex; flex-direction: column; justify-content: center; align-items: center;
-            font-weight: bold; font-size: 18px; line-height: 1.05;
+            font-weight: bold; font-size: 17px; line-height: 1.05;
             box-shadow: 2px 2px 6px rgba(0,0,0,0.5);
             cursor: pointer; position: relative;
-            transition: transform 0.25s, box-shadow 0.25s;
+            transition: transform 0.2s, box-shadow 0.2s;
         }
-        .card:hover { transform: translateY(-8px); z-index: 100; }
+        #p1 .card, #p3 .card {
+            width: var(--side-w); height: var(--side-h);
+            font-size: 13px; border-radius: 4px;
+        }
+        #p2 .card {
+            width: var(--top-w); height: var(--top-h);
+            font-size: 14px; border-radius: 5px;
+        }
+        #center-table .card {
+            width: var(--pile-w); height: var(--pile-h);
+            font-size: 16px;
+        }
+        .card:hover { transform: translateY(-4px); z-index: 50; }
         .card.red { color: #d32f2f; }
         .card.black { color: #212121; }
         .card-back {
-            background: repeating-linear-gradient(135deg, #1565c0, #1565c0 10px, #0d47a1 10px, #0d47a1 20px);
+            background: repeating-linear-gradient(135deg, #1565c0, #1565c0 8px, #0d47a1 8px, #0d47a1 16px);
             color: transparent; border: 2px solid #e3f2fd;
         }
         .slot-tag {
-            position: absolute; top: 3px; left: 4px;
-            font-size: 10px; font-weight: bold; line-height: 1;
+            position: absolute; top: 2px; left: 3px;
+            font-size: 9px; font-weight: bold; line-height: 1;
             pointer-events: none; color: rgba(0,0,0,0.45);
         }
-        .card-back .slot-tag { color: rgba(255,255,255,0.85); text-shadow: 0 1px 2px rgba(0,0,0,0.8); }
+        .card-back .slot-tag { color: rgba(255,255,255,0.88); text-shadow: 0 1px 2px rgba(0,0,0,0.8); }
 
         .selected-card {
             border: 3px solid var(--ability-color) !important;
-            transform: translateY(-15px) scale(1.1) !important;
-            box-shadow: 0 0 15px var(--ability-color) !important;
+            transform: translateY(-8px) scale(1.06) !important;
+            box-shadow: 0 0 14px var(--ability-color) !important;
             z-index: 200;
         }
         .peek-lift {
-            transform: translateY(-16px) scale(1.08) !important;
+            transform: translateY(-8px) scale(1.06) !important;
             border: 3px solid var(--accent-color) !important;
-            box-shadow: 0 0 18px var(--accent-color), 0 0 8px white !important;
+            box-shadow: 0 0 16px var(--accent-color) !important;
             z-index: 250;
         }
         .swap-highlight {
-            transform: translateY(-14px) scale(1.1) !important;
+            transform: translateY(-8px) scale(1.06) !important;
             border: 3px solid var(--ability-color) !important;
-            box-shadow: 0 0 22px var(--ability-color), 0 0 10px white !important;
+            box-shadow: 0 0 18px var(--ability-color) !important;
             z-index: 250;
         }
         .just-changed { animation: flash-changed 1.1s ease-out; }
         @keyframes flash-changed {
-            0% { box-shadow: 0 0 28px #ffeb3b, 0 0 12px white; border: 3px solid #ffeb3b; transform: scale(1.12); }
+            0% { box-shadow: 0 0 24px #ffeb3b, 0 0 10px white; border: 3px solid #ffeb3b; transform: scale(1.08); }
             100% { box-shadow: 2px 2px 6px rgba(0,0,0,0.5); transform: scale(1); }
         }
         .penalty-new { animation: flash-penalty 1.5s ease-out; z-index: 260; }
         @keyframes flash-penalty {
-            0% { box-shadow: 0 0 28px #ff5252, 0 0 12px white; border: 3px solid #ff5252; transform: translateY(-14px) scale(1.15); }
-            45% { box-shadow: 0 0 22px #ff5252, 0 0 8px white; border: 3px solid #ff5252; transform: translateY(-8px) scale(1.08); }
-            100% { box-shadow: 2px 2px 6px rgba(0,0,0,0.5); transform: translateY(0) scale(1); }
+            0% { box-shadow: 0 0 24px #ff5252, 0 0 10px white; border: 3px solid #ff5252; transform: scale(1.1); }
+            100% { box-shadow: 2px 2px 6px rgba(0,0,0,0.5); transform: scale(1); }
         }
 
         .flying-card {
             position: fixed; z-index: 9999; pointer-events: none;
             transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
-            box-shadow: 0 20px 50px rgba(0,0,0,0.8); transform-origin: center;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.7); transform-origin: center;
         }
         .flying-card.magic-swap {
             transition: transform 0.9s cubic-bezier(0.45, 0, 0.25, 1);
             box-shadow: 0 0 22px var(--ability-color), 0 0 40px var(--ability-color);
             border: 2px solid white; z-index: 10001;
         }
-        .error-shake {
-            animation: shake 0.4s;
-            border: 3px solid #ff5252 !important;
-            box-shadow: 0 0 15px #ff5252 !important;
-        }
+        .error-shake { animation: shake 0.4s; border: 3px solid #ff5252 !important; }
         @keyframes shake {
             0% { transform: translateX(0); }
-            25% { transform: translateX(-8px) rotate(-5deg); }
-            50% { transform: translateX(8px) rotate(5deg); }
-            75% { transform: translateX(-8px) rotate(-5deg); }
+            25% { transform: translateX(-6px); }
+            50% { transform: translateX(6px); }
+            75% { transform: translateX(-6px); }
             100% { transform: translateX(0); }
         }
 
         #ability-cutin {
             position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.5);
-            font-size: 38px; font-weight: 900; color: #fff;
-            text-shadow: 0 0 10px var(--ability-color), 0 0 20px var(--ability-color), 0 0 30px var(--ability-color);
+            font-size: 32px; font-weight: 900; color: #fff;
+            text-shadow: 0 0 10px var(--ability-color), 0 0 25px var(--ability-color);
             opacity: 0; pointer-events: none; z-index: 10002; white-space: nowrap;
         }
         .cutin-anim { animation: cutin-pop 1.4s forwards; }
         @keyframes cutin-pop {
-            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; letter-spacing: 0px; }
-            12% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; letter-spacing: 2px; }
-            25% { transform: translate(-50%, -50%) scale(1.0); opacity: 1; }
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            15% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
             80% { transform: translate(-50%, -50%) scale(1.0); opacity: 1; }
-            100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+            100% { transform: translate(-50%, -50%) scale(1.4); opacity: 0; }
         }
 
         .select-pulse {
             animation: pulse-border 1s infinite;
             border: 3px solid #69f0ae !important;
-            transform: translateY(-10px) scale(1.1); z-index: 2001;
+            transform: translateY(-6px) scale(1.06); z-index: 2001;
         }
         @keyframes pulse-border {
-            0% { box-shadow: 0 0 10px #69f0ae; }
-            50% { box-shadow: 0 0 25px #69f0ae, 0 0 10px white; }
-            100% { box-shadow: 0 0 10px #69f0ae; }
+            0% { box-shadow: 0 0 8px #69f0ae; }
+            50% { box-shadow: 0 0 20px #69f0ae, 0 0 8px white; }
+            100% { box-shadow: 0 0 8px #69f0ae; }
         }
 
+        /* --- 中央テーブル --- */
         #center-table {
-            position: absolute; top: 49%; left: 50%; transform: translate(-50%, -50%);
-            display: flex; gap: 14px; flex-direction: column; align-items: center;
-            z-index: 50; pointer-events: auto;
+            grid-area: center;
+            align-self: center;
+            justify-self: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            z-index: 50;
+            max-width: 100%;
         }
-        .piles-container { display: flex; gap: 36px; align-items: center; margin-bottom: 20px; }
+        #turn-indicator {
+            font-size: 13px; font-weight: bold; color: var(--highlight-color);
+            background: rgba(0,0,0,0.8); padding: 4px 14px; border-radius: 20px;
+            border: 1px solid var(--highlight-color); white-space: nowrap;
+        }
+        .piles-container { display: flex; gap: 16px; align-items: flex-start; }
+        .pile-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
         .pile {
-            width: var(--card-width); height: var(--card-height);
+            width: var(--pile-w); height: var(--pile-h);
             border: 2px dashed rgba(255,255,255,0.3); border-radius: 6px;
             display: flex; justify-content: center; align-items: center;
-            transition: transform 0.1s, box-shadow 0.2s; background: rgba(0,0,0,0.2); position: relative;
+            background: rgba(0,0,0,0.2); cursor: pointer;
         }
-        #deck-pile { cursor: pointer; border-color: var(--highlight-color); }
-        #deck-pile:hover { transform: scale(1.05); box-shadow: 0 0 15px var(--highlight-color); }
-        #discard-pile { cursor: pointer; border-color: var(--accent-color); }
-        #discard-pile:hover { transform: scale(1.05); box-shadow: 0 0 15px var(--accent-color); }
-        .pile.my-turn-glow { box-shadow: 0 0 12px rgba(255, 235, 59, 0.45); }
-        .pile-label { position: absolute; bottom: -22px; font-size: 11px; color: #b0bec5; pointer-events: none; white-space: nowrap; }
-
-        #turn-indicator {
-            font-size: 16px; font-weight: bold; color: var(--highlight-color);
-            background: rgba(0,0,0,0.82); padding: 5px 18px; border-radius: 20px;
-            pointer-events: none; border: 1px solid var(--highlight-color);
-        }
+        #deck-pile { border-color: var(--highlight-color); }
+        #discard-pile { border-color: var(--accent-color); }
+        .pile.my-turn-glow { box-shadow: 0 0 12px rgba(255, 235, 59, 0.5); }
+        .pile-label { font-size: 10px; color: #b0bec5; white-space: nowrap; text-align: center; }
 
         #exchange-preview, #intro-banner {
-            display: none; align-items: center; gap: 12px;
+            display: none; align-items: center; gap: 10px;
             background: rgba(0, 0, 0, 0.88); border: 2px solid var(--accent-color);
-            padding: 9px 16px; border-radius: 12px;
+            padding: 7px 12px; border-radius: 10px; max-width: 92vw;
         }
-        #exchange-preview-text { font-size: 13px; color: #eceff1; text-align: left; }
+        #exchange-preview-text { font-size: 12px; color: #eceff1; text-align: left; }
 
+        /* --- アクション＆メッセージ専用行（カードに絶対被らない） --- */
+        #toast-bar {
+            grid-area: toast;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            min-height: 36px;
+            padding: 0 8px;
+            z-index: 200;
+        }
         #message-log {
-            position: absolute; bottom: 145px; left: 50%; transform: translateX(-50%);
-            background: rgba(0,0,0,0.9); padding: 8px 22px; border-radius: 50px;
-            pointer-events: none; text-align: center; display: none; z-index: 300;
-            font-size: 1em; color: #fff; border: 1px solid var(--accent-color);
-            white-space: nowrap; max-width: 90vw; overflow: hidden; text-overflow: ellipsis;
+            background: rgba(0,0,0,0.82); padding: 5px 14px; border-radius: 20px;
+            font-size: 12px; color: #fff; border: 1px solid var(--accent-color);
+            display: none; max-width: 65vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        #btn-cabo {
+            background: linear-gradient(45deg, #d32f2f, #c62828);
+            color: white; border-radius: 20px; padding: 7px 18px;
+            font-size: 13px; font-weight: bold; margin: 0;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.5);
         }
 
         #guidance-overlay {
-            position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%);
-            background: rgba(0, 0, 0, 0.9); border: 2px solid #69f0ae;
-            padding: 20px 36px; border-radius: 16px; text-align: center;
-            z-index: 3000; display: none; pointer-events: none;
-            box-shadow: 0 0 30px rgba(0,0,0,0.8);
+            position: fixed; top: 18%; left: 50%; transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.92); border: 2px solid #69f0ae;
+            padding: 14px 24px; border-radius: 14px; text-align: center;
+            z-index: 3000; display: none; pointer-events: none; width: 86vw; max-width: 340px;
         }
-        #guidance-overlay h2 { color: #69f0ae; margin: 0 0 8px 0; font-size: 22px; }
-        #guidance-overlay p { color: white; margin: 0; font-size: 15px; }
+        #guidance-overlay h2 { color: #69f0ae; margin: 0 0 6px 0; font-size: 18px; }
+        #guidance-overlay p { color: white; margin: 0; font-size: 13px; }
 
-        #action-history {
-            position: absolute; top: 10px; right: 10px; width: 255px;
-            background: rgba(0,0,0,0.72); padding: 8px 10px; border-radius: 8px;
-            font-size: 12px; color: #ddd; pointer-events: none;
-            display: flex; flex-direction: column-reverse;
-            max-height: 110px; overflow: hidden;
-            border-left: 3px solid var(--accent-color); z-index: 50;
-        }
-        @media (max-width: 720px) {
-            #action-history { width: 160px; font-size: 10px; max-height: 76px; }
-        }
-        .history-item { border-bottom: 1px solid rgba(255,255,255,0.1); padding: 2px 0; }
-
-        #control-panel { position: absolute; bottom: 28px; right: 28px; z-index: 150; pointer-events: none; }
-        .btn-action {
-            pointer-events: auto; padding: 13px 32px; border-radius: 30px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.6); font-size: 17px; font-weight: bold; color: white; border: none;
-        }
-        #btn-cabo { background: linear-gradient(45deg, #d32f2f, #c62828); }
-        #btn-cabo:hover { transform: scale(1.08); box-shadow: 0 0 20px #ff5252; }
-
-        #modal-overlay, #rules-overlay {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        #modal-overlay, #rules-overlay, #history-overlay {
+            position: fixed; inset: 0;
             background: rgba(0,0,0,0.8); backdrop-filter: blur(2px);
             display: none; justify-content: center; align-items: center; z-index: 450;
+            padding: 12px;
         }
-        #rules-overlay { z-index: 1200; }
+        #rules-overlay, #history-overlay { z-index: 1200; }
         .modal-content {
-            background: #fff; color: #333; padding: 24px; border-radius: 12px;
-            text-align: center; min-width: 300px; max-width: 90vw;
+            background: #fff; color: #333; padding: 20px; border-radius: 12px;
+            text-align: center; width: 100%; max-width: 380px; max-height: 85dvh; overflow-y: auto;
         }
-        .modal-buttons { margin-top: 18px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
-        .rules-list { text-align: left; font-size: 13px; line-height: 1.65; color: #263238; margin: 10px 0; }
+        .modal-buttons { margin-top: 14px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+        .rules-list { text-align: left; font-size: 13px; line-height: 1.6; color: #263238; margin: 8px 0; }
+        .hist-row { text-align: left; font-size: 13px; padding: 6px 4px; border-bottom: 1px solid #eceff1; color: #263238; }
     </style>
 </head>
 <body>
@@ -364,7 +423,7 @@
             <div class="form-section">
                 <strong style="color:var(--accent-color);">部屋に参加する</strong>
                 <div class="form-row">
-                    <input type="text" id="join-code" placeholder="部屋コード (例: AB34K)" maxlength="6" style="width:180px; text-transform:uppercase;">
+                    <input type="text" id="join-code" placeholder="部屋コード (例: AB34K)" maxlength="6" style="width:160px; text-transform:uppercase;">
                     <button class="btn-accent" onclick="joinRoom()">参加する</button>
                 </div>
             </div>
@@ -374,9 +433,9 @@
         <div id="waiting-panel" style="display:none;">
             <p style="margin-bottom:4px; color:#b0bec5;">友達にこのコードを共有してください</p>
             <div style="display:flex; justify-content:center; align-items:center; gap:10px; flex-wrap:wrap; margin:6px 0;">
-    <div id="waiting-code" class="lobby-code" style="margin:0;">-----</div>
-    <button id="btn-copy-code" class="btn-accent" onclick="copyRoomCode()" style="padding:10px 16px;">コピー</button>
-</div>
+                <div id="waiting-code" class="lobby-code">-----</div>
+                <button id="btn-copy-code" class="btn-accent" onclick="copyRoomCode()" style="padding:10px 16px;">📋 コピー</button>
+            </div>
             <div id="waiting-settings" style="font-size:12px; color:#cfd8dc; margin-bottom:10px;"></div>
             <ul id="waiting-members" class="member-list"></ul>
             <button id="btn-start-match" onclick="startOnlineGame()" style="display:none;">GAME START</button>
@@ -386,12 +445,12 @@
 </div>
 
 <div id="result-screen" class="overlay-screen" style="display:none;">
-    <div class="setup-box" style="width: 580px;">
+    <div class="setup-box">
         <h2 id="result-title">ROUND FINISHED</h2>
-        <p id="result-msg" style="color: #fff; font-size: 1.05em;"></p>
+        <p id="result-msg" style="color: #fff; font-size: 1em;"></p>
         <table class="score-table">
             <thead>
-                <tr><th>Player</th><th>最終手札</th><th>Round</th><th>Total</th></tr>
+                <tr><th>Player</th><th>最終手札</th><th>R</th><th>計</th></tr>
             </thead>
             <tbody id="result-table-body"></tbody>
         </table>
@@ -406,44 +465,49 @@
 
 <div id="ability-cutin">ABILITY SWAP!</div>
 
-<div id="top-bar">
-    <div id="scoreboard-mini" class="hud-pill">Round: 1/3</div>
-    <div id="room-pill" class="hud-pill" style="display:none;">Room: -----</div>
-    <button class="hud-btn" onclick="openRulesModal()">? ルール</button>
-    <button id="btn-se-toggle" class="hud-btn" onclick="toggleSound()">🔊 SE: ON</button>
-</div>
-
-<div id="action-history"><div>履歴...</div></div>
+<header id="top-bar">
+    <div class="hud-group">
+        <div id="scoreboard-mini" class="hud-pill">R 1/3</div>
+        <div id="room-pill" class="hud-pill" style="display:none; cursor:pointer;" onclick="copyRoomCode()">-----</div>
+    </div>
+    <div class="hud-group">
+        <button class="hud-btn" onclick="openHistoryModal()">📜 履歴</button>
+        <button class="hud-btn" onclick="openRulesModal()">? ルール</button>
+        <button id="btn-se-toggle" class="hud-btn" onclick="toggleSound()">🔊</button>
+    </div>
+</header>
 
 <div id="game-area">
     <div id="center-table">
         <div id="turn-indicator">WAITING...</div>
         <div class="piles-container">
-            <div id="deck-pile" class="pile" onclick="drawCardAction()">
-                <div class="card card-back"></div>
+            <div class="pile-wrap">
+                <div id="deck-pile" class="pile" onclick="drawCardAction()">
+                    <div class="card card-back"></div>
+                </div>
                 <div class="pile-label" id="deck-label">山札</div>
             </div>
-            <div id="discard-pile" class="pile" onclick="drawDiscardAction()">
-                <div class="pile-label">捨て札 (DRAW)</div>
+            <div class="pile-wrap">
+                <div id="discard-pile" class="pile" onclick="drawDiscardAction()"></div>
+                <div class="pile-label">捨て札</div>
             </div>
         </div>
         <div id="intro-banner">
-            <span id="intro-countdown" style="font-size:13px; color:#69f0ae; font-weight:bold;">手前の2枚を記憶中...</span>
-            <button style="padding:6px 14px; font-size:12px; margin:0;" onclick="readyIntroPeek()">確認完了</button>
+            <span id="intro-countdown" style="font-size:12px; color:#69f0ae; font-weight:bold;">記憶中...</span>
+            <button style="padding:5px 10px; font-size:12px; margin:0;" onclick="readyIntroPeek()">確認完了</button>
         </div>
         <div id="exchange-preview">
             <div id="exchange-preview-card"></div>
             <div id="exchange-preview-text"></div>
-            <button id="exchange-cancel-btn" class="btn-secondary" style="padding:7px 12px; font-size:12px; margin:0;" onclick="cancelExchange()">戻る</button>
+            <button id="exchange-cancel-btn" class="btn-secondary" style="padding:6px 10px; font-size:12px; margin:0;" onclick="cancelExchange()">戻る</button>
         </div>
     </div>
-</div>
 
-<div id="control-panel">
-    <button id="btn-cabo" class="btn-action" onclick="callCabo()" style="display:none;">CABO宣言！</button>
+    <div id="toast-bar">
+        <div id="message-log"></div>
+        <button id="btn-cabo" onclick="callCabo()" style="display:none;">CABO宣言！</button>
+    </div>
 </div>
-
-<div id="message-log"></div>
 
 <div id="modal-overlay">
     <div class="modal-content">
@@ -455,10 +519,18 @@
 </div>
 
 <div id="rules-overlay" onclick="closeRulesModal()">
-    <div class="modal-content" style="width:440px;" onclick="event.stopPropagation()">
+    <div class="modal-content" onclick="event.stopPropagation()">
         <h3 style="margin-top:0; color:#263238;">CABOT ルール &amp; 点数表</h3>
         <div class="rules-list" id="rules-content"></div>
         <button onclick="closeRulesModal()">閉じる</button>
+    </div>
+</div>
+
+<div id="history-overlay" onclick="closeHistoryModal()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <h3 style="margin-top:0; color:#263238;">行動履歴</h3>
+        <div id="history-modal-body"></div>
+        <button style="margin-top:12px;" onclick="closeHistoryModal()">閉じる</button>
     </div>
 </div>
 
@@ -491,7 +563,7 @@ function initAudio() {
 }
 function toggleSound() {
     SE_ENABLED = !SE_ENABLED;
-    document.getElementById('btn-se-toggle').innerText = SE_ENABLED ? '🔊 SE: ON' : '🔇 SE: OFF';
+    document.getElementById('btn-se-toggle').innerText = SE_ENABLED ? '🔊' : '🔇';
     if (SE_ENABLED) { initAudio(); playSE('draw'); }
 }
 function playSE(type) {
@@ -520,7 +592,7 @@ function playSE(type) {
     else if (type === 'end') { tone(523, 0.12, 'triangle', 0.08, 0); tone(659, 0.12, 'triangle', 0.08, 0.1); tone(784, 0.12, 'triangle', 0.08, 0.2); tone(1046, 0.28, 'triangle', 0.09, 0.3); }
 }
 
-/* === ロビー操作 === */
+/* === ロビー・コピー === */
 function createRoom() {
     initAudio();
     const err = document.getElementById('lobby-error');
@@ -552,26 +624,17 @@ function joinRoom() {
     });
 }
 
-function startOnlineGame() {
-    initAudio();
-    socket.emit('start_game');
-}
-
-function readyIntroPeek() {
-    socket.emit('intro_ready');
-}
 function copyRoomCode() {
     if (!G || !G.roomCode) return;
     const code = G.roomCode;
     const done = () => {
         const btn = document.getElementById('btn-copy-code');
         if (btn) {
-            btn.innerText = '✅ コピー完了！';
-            setTimeout(() => { btn.innerText = 'コピー'; }, 1800);
+            btn.innerText = '✅ コピー完了';
+            setTimeout(() => { btn.innerText = '📋 コピー'; }, 1800);
         }
-        showMessage(`部屋コード「${code}」をコピーしました！`, 1800);
+        showMessage(`部屋コード「${code}」をコピーしました`, 1600);
     };
-
     if (navigator.clipboard && window.isSecureContext) {
         navigator.clipboard.writeText(code).then(done).catch(() => fallbackCopy(code, done));
     } else {
@@ -591,26 +654,19 @@ function fallbackCopy(text, cb) {
     cb();
 }
 
+function startOnlineGame() { initAudio(); socket.emit('start_game'); }
+function readyIntroPeek() { socket.emit('intro_ready'); }
+
 /* === Socket.IO 受信 === */
 socket.on('game_state', (state) => {
     G = state;
     renderAll();
 });
-
-socket.on('toast', (data) => {
-    showMessage(data.msg, data.dur || 1500);
-});
-
+socket.on('toast', (data) => showMessage(data.msg, data.dur || 1500));
 socket.on('toast_player', (data) => {
-    if (G && data.targetIdx === G.myIndex) {
-        showMessage(data.msg, data.dur || 1500);
-    }
+    if (G && data.targetIdx === G.myIndex) showMessage(data.msg, data.dur || 1500);
 });
-
-socket.on('se', (data) => {
-    if (data && data.type) playSE(data.type);
-});
-
+socket.on('se', (data) => { if (data && data.type) playSE(data.type); });
 socket.on('anim_error', (data) => {
     const el = document.getElementById(`c-${data.playerIdx}-${data.slotIdx}`);
     if (el) {
@@ -630,7 +686,6 @@ socket.on('anim_move', (data) => {
         }
         return null;
     };
-
     if (data.hideCardId) {
         FLYING_HIDE_IDS.add(data.hideCardId);
         const targetEl = document.querySelector(`[data-card-id="${data.hideCardId}"]`);
@@ -641,11 +696,9 @@ socket.on('anim_move', (data) => {
             if (el) el.style.visibility = 'visible';
         }, 680);
     }
-
     const fromEl = getElByTarget(data.from);
     const toEl = getElByTarget(data.to);
     if (!fromEl || !toEl) return;
-
     let content = '';
     if (data.card) {
         content = `<div class="card ${getColor(data.card.suit)}" style="width:100%;height:100%;border-radius:6px;display:flex;flex-direction:column;justify-content:center;align-items:center;background:white;"><div>${data.card.rank}</div><div>${data.card.suit}</div></div>`;
@@ -667,29 +720,22 @@ socket.on('anim_swap', (data) => {
     const c2 = el2.cloneNode(true);
     const baseClass = data.isAbility ? 'flying-card magic-swap' : 'flying-card';
     [c1, c2].forEach(c => {
-        c.className = baseClass;
-        c.style.margin = '0';
-        c.style.width = r1.width + 'px';
-        c.style.height = r1.height + 'px';
+        c.className = baseClass; c.style.margin = '0';
+        c.style.width = r1.width + 'px'; c.style.height = r1.height + 'px';
     });
     c1.style.left = r1.left + 'px'; c1.style.top = r1.top + 'px';
     c2.style.left = r2.left + 'px'; c2.style.top = r2.top + 'px';
-    document.body.appendChild(c1);
-    document.body.appendChild(c2);
-    el1.style.visibility = 'hidden';
-    el2.style.visibility = 'hidden';
-
+    document.body.appendChild(c1); document.body.appendChild(c2);
+    el1.style.visibility = 'hidden'; el2.style.visibility = 'hidden';
     requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-            c1.style.transform = `translate(${r2.left - r1.left}px, ${r2.top - r1.top}px) scale(1.18)`;
-            c2.style.transform = `translate(${r1.left - r2.left}px, ${r1.top - r2.top}px) scale(1.18)`;
+            c1.style.transform = `translate(${r2.left - r1.left}px, ${r2.top - r1.top}px) scale(1.15)`;
+            c2.style.transform = `translate(${r1.left - r2.left}px, ${r1.top - r2.top}px) scale(1.15)`;
         });
     });
-
     setTimeout(() => {
         c1.remove(); c2.remove();
-        el1.style.visibility = 'visible';
-        el2.style.visibility = 'visible';
+        el1.style.visibility = 'visible'; el2.style.visibility = 'visible';
     }, data.isAbility ? 900 : 650);
 });
 
@@ -706,7 +752,6 @@ function getColor(s) { return (s === '♥' || s === '♦') ? 'red' : 'black'; }
 
 function renderAll() {
     if (!G) return;
-
     const setupScreen = document.getElementById('setup-screen');
     const resultScreen = document.getElementById('result-screen');
 
@@ -729,7 +774,6 @@ function renderAll() {
             li.innerHTML = `<span>${p.name}${youMark}${hostMark}</span><span style="color:#69f0ae; font-size:12px;">${p.connected ? '参加中' : '切断'}</span>`;
             ul.appendChild(li);
         });
-
         document.getElementById('btn-start-match').style.display = G.isHost ? 'inline-block' : 'none';
         document.getElementById('waiting-host-msg').style.display = G.isHost ? 'none' : 'block';
         return;
@@ -737,30 +781,26 @@ function renderAll() {
 
     setupScreen.style.display = 'none';
     document.getElementById('room-pill').style.display = 'block';
-    document.getElementById('room-pill').innerText = `Room: ${G.roomCode}`;
-    document.getElementById('scoreboard-mini').innerText = `Round: ${G.round}/${G.maxRounds}`;
-
-    const histEl = document.getElementById('action-history');
-    histEl.innerHTML = G.history.map(h => `<div class="history-item">${h}</div>`).join('') || '<div>履歴...</div>';
+    document.getElementById('room-pill').innerText = G.roomCode;
+    document.getElementById('scoreboard-mini').innerText = `R ${G.round}/${G.maxRounds}`;
 
     const top = G.topDiscard;
     const discardEl = document.getElementById('discard-pile');
     discardEl.innerHTML = top ?
-        `<div class="card ${getColor(top.suit)}"><div>${top.rank}</div><div>${top.suit}</div></div><div class="pile-label">捨て札 (DRAW)</div>` :
-        `<div class="pile-label">空</div>`;
+        `<div class="card ${getColor(top.suit)}"><div>${top.rank}</div><div>${top.suit}</div></div>` : '';
 
     const deckEl = document.getElementById('deck-pile');
-    document.getElementById('deck-label').innerText = `山札 (残り ${G.deckCount}枚)`;
+    document.getElementById('deck-label').innerText = `山札 (${G.deckCount})`;
     const isMyIdle = (G.phase === 'PLAYING' && G.subState === 'TURN_IDLE' && G.turnIdx === G.myIndex);
     deckEl.classList.toggle('my-turn-glow', isMyIdle);
     discardEl.classList.toggle('my-turn-glow', isMyIdle);
 
-    document.getElementById('btn-cabo').style.display = (isMyIdle && G.caboCaller === -1) ? 'block' : 'none';
+    document.getElementById('btn-cabo').style.display = (isMyIdle && G.caboCaller === -1) ? 'inline-block' : 'none';
 
     const introBanner = document.getElementById('intro-banner');
     if (G.phase === 'INTRO_PEEK') {
         introBanner.style.display = 'flex';
-        document.getElementById('intro-countdown').innerText = `手前の2枚を記憶中... (あと ${G.introRemain}秒)`;
+        document.getElementById('intro-countdown').innerText = `手前の2枚を記憶中 (${G.introRemain}秒)`;
     } else {
         introBanner.style.display = 'none';
     }
@@ -769,10 +809,10 @@ function renderAll() {
     if (G.phase === 'PLAYING' && G.subState === 'SELECT_EXCHANGE' && G.turnIdx === G.myIndex && G.myDrawnCard) {
         previewBox.style.display = 'flex';
         document.getElementById('exchange-preview-card').innerHTML =
-            `<div class="card ${getColor(G.myDrawnCard.suit)}" style="cursor:default; transform:none;"><div>${G.myDrawnCard.rank}</div><div>${G.myDrawnCard.suit}</div></div>`;
+            `<div class="card ${getColor(G.myDrawnCard.suit)}" style="width:48px;height:68px;cursor:default;"><div>${G.myDrawnCard.rank}</div><div>${G.myDrawnCard.suit}</div></div>`;
         document.getElementById('exchange-preview-text').innerHTML =
-            `<b>交換するカード (${G.myDrawnCard.value}点)</b><br>手札のカードをクリックしてください`;
-        document.getElementById('exchange-cancel-btn').innerText = G.drawnFromDiscard ? '捨て札に戻す' : 'やっぱり捨てる';
+            `<b>交換 (${G.myDrawnCard.value}点)</b><br>手札をタップ`;
+        document.getElementById('exchange-cancel-btn').innerText = G.drawnFromDiscard ? '戻す' : '捨てる';
     } else {
         previewBox.style.display = 'none';
     }
@@ -783,15 +823,18 @@ function renderAll() {
 
     const turnPlayer = G.players[G.turnIdx];
     let turnText = 'WAITING...';
-    if (G.phase === 'INTRO_PEEK') turnText = '初期カード確認中...';
+    if (G.phase === 'INTRO_PEEK') turnText = '初期確認中...';
     else if (G.phase === 'SHOWING_RESULT') turnText = 'ROUND FINISHED';
     else if (turnPlayer) {
-        if (G.caboCaller !== -1) turnText = `LAST TURN: ${turnPlayer.idx === G.myIndex ? 'あなた' : turnPlayer.name}`;
+        if (G.caboCaller !== -1) turnText = `LAST: ${turnPlayer.idx === G.myIndex ? 'あなた' : turnPlayer.name}`;
         else turnText = (turnPlayer.idx === G.myIndex) ? 'あなたの番' : `${turnPlayer.name} の番`;
     }
     document.getElementById('turn-indicator').innerText = turnText;
 
     document.querySelectorAll('.player-area').forEach(el => el.remove());
+    const gameArea = document.getElementById('game-area');
+    const toastBar = document.getElementById('toast-bar');
+
     G.players.forEach(p => {
         const seatId = getSeatId(p.idx);
         const area = document.createElement('div');
@@ -800,7 +843,7 @@ function renderAll() {
         if (p.idx === G.turnIdx && G.phase === 'PLAYING') area.classList.add('active-turn');
 
         let badgeText = '';
-        if (p.idx === G.turnIdx && G.phase === 'PLAYING') badgeText = (p.idx === G.myIndex) ? 'YOUR TURN' : 'THINKING...';
+        if (p.idx === G.turnIdx && G.phase === 'PLAYING') badgeText = (p.idx === G.myIndex) ? 'YOUR TURN' : 'THINKING';
         if (G.caboCaller === p.idx) badgeText = 'CABO!';
 
         let h = `<div class="turn-badge">${badgeText}</div><div class="hand">`;
@@ -813,11 +856,11 @@ function renderAll() {
             const inner = (cObj.visible && cObj.card) ? `<div>${cObj.card.rank}</div><div>${cObj.card.suit}</div>` : '';
             h += `<div id="c-${p.idx}-${slotIdx}" data-card-id="${cObj.id}" class="${cls}"${hiddenStyle} onclick="cardClicked(${p.idx}, '${cObj.id}')"><span class="slot-tag">${slotIdx + 1}</span>${inner}</div>`;
         });
-        const offline = (!p.isCpu && !p.connected) ? ' <span class="offline-tag">[切断]</span>' : '';
+        const offline = (!p.isCpu && !p.connected) ? ' <span class="offline-tag">[切]</span>' : '';
         const youTag = (p.idx === G.myIndex) ? ' (YOU)' : '';
         h += `</div><div class="player-name">${p.name}${youTag} (${p.totalScore})${offline}</div>`;
         area.innerHTML = h;
-        document.getElementById('game-area').appendChild(area);
+        gameArea.insertBefore(area, toastBar);
     });
 
     const modal = document.getElementById('modal-overlay');
@@ -826,7 +869,7 @@ function renderAll() {
         const btns = [];
         if (!G.drawnFromDiscard) {
             const pow = getPowerClient(c.rank);
-            const lbl = pow ? `捨てる (能力: ${pow})` : 'そのまま捨てる';
+            const lbl = pow ? `捨てる (${pow})` : 'そのまま捨てる';
             btns.push({ txt: lbl, fn: () => socket.emit('choose_drawn_action', { action: 'discard' }) });
             btns.push({ txt: '手札と交換', fn: () => socket.emit('choose_drawn_action', { action: 'start_exchange' }) });
             showModalCustom(c, '山札からカードを引きました', btns);
@@ -844,17 +887,17 @@ function renderAll() {
     }
 
     if (G.phase === 'PLAYING' && G.turnIdx === G.myIndex) {
-        if (G.subState === 'PEEKING') showMessage('見る自分のカードを1枚選んでください');
-        else if (G.subState === 'PEEK_OTHER') showMessage('見る相手のカードを1枚選んでください');
-        else if (G.subState === 'SWAP_BLIND_1') showMessage('交換する1枚目のカードを選んでください');
-        else if (G.subState === 'SWAP_BLIND_2') showMessage('交換する2枚目のカードを選んでください (別プレイヤー)');
-        else if (G.subState === 'SWAP_SEEN_1') showMessage('見て交換する1枚目のカードを選んでください');
-        else if (G.subState === 'SWAP_SEEN_2') showMessage('交換する2枚目のカードを選んでください (見たら必ず交換)');
+        if (G.subState === 'PEEKING') showMessage('見る自分のカードをタップ');
+        else if (G.subState === 'PEEK_OTHER') showMessage('見る相手のカードをタップ');
+        else if (G.subState === 'SWAP_BLIND_1') showMessage('交換する1枚目を選択');
+        else if (G.subState === 'SWAP_BLIND_2') showMessage('交換する2枚目を選択 (別プレイヤー)');
+        else if (G.subState === 'SWAP_SEEN_1') showMessage('見て交換する1枚目を選択');
+        else if (G.subState === 'SWAP_SEEN_2') showMessage('2枚目を選択 (見たら必ず交換)');
     }
 
     if (G.phase === 'SHOWING_RESULT' && G.lastResult) {
         const res = G.lastResult;
-        document.getElementById('result-title').innerText = res.isFinal ? 'GAME SET (FINAL RESULT)' : `ROUND ${G.round} RESULT`;
+        document.getElementById('result-title').innerText = res.isFinal ? 'GAME SET' : `ROUND ${G.round} RESULT`;
         document.getElementById('result-msg').innerText = res.msg;
         const tbody = document.getElementById('result-table-body');
         tbody.innerHTML = '';
@@ -868,18 +911,17 @@ function renderAll() {
             const tr = document.createElement('tr');
             const isWinner = res.isFinal ? (r.totalScore === bestVal) : (r.roundScore === bestVal);
             if (isWinner) tr.classList.add('winner-row');
-
             let handHtml = '';
             if (r.hand.length === 0) {
-                handHtml = `<span class="mini-chip bonus">手札0枚 (-5)</span>`;
+                handHtml = `<span class="mini-chip bonus">0枚 (-5)</span>`;
             } else {
                 handHtml = '<div class="mini-card-list">' + r.hand.map(c => {
                     const redCls = (c.suit === '♥' || c.suit === '♦') ? ' red' : '';
                     return `<span class="mini-chip${redCls}">${c.rank}${c.suit}(${c.value})</span>`;
                 }).join('') + '</div>';
             }
-            const caboMark = r.isCaboCaller ? ' ★CABO' : '';
-            const youMark = (r.idx === G.myIndex) ? ' (YOU)' : '';
+            const caboMark = r.isCaboCaller ? ' ★' : '';
+            const youMark = (r.idx === G.myIndex) ? '(YOU)' : '';
             tr.innerHTML = `<td>${r.name}${youMark}${caboMark}</td><td>${handHtml}</td><td>${r.roundScore}</td><td>${r.totalScore}</td>`;
             tbody.appendChild(tr);
         });
@@ -893,8 +935,7 @@ function renderAll() {
             btns.appendChild(btn);
         } else {
             const p = document.createElement('p');
-            p.style.fontSize = '13px';
-            p.style.color = '#b0bec5';
+            p.style.fontSize = '13px'; p.style.color = '#b0bec5';
             p.innerText = 'ホストの操作を待っています...';
             btns.appendChild(p);
         }
@@ -904,25 +945,10 @@ function renderAll() {
     }
 }
 
-function drawCardAction() {
-    initAudio();
-    socket.emit('draw_deck');
-}
-
-function drawDiscardAction() {
-    initAudio();
-    socket.emit('draw_discard');
-}
-
-function cancelExchange() {
-    socket.emit('choose_drawn_action', { action: 'cancel_discard' });
-}
-
-function callCabo() {
-    initAudio();
-    socket.emit('call_cabo');
-}
-
+function drawCardAction() { initAudio(); socket.emit('draw_deck'); }
+function drawDiscardAction() { initAudio(); socket.emit('draw_discard'); }
+function cancelExchange() { socket.emit('choose_drawn_action', { action: 'cancel_discard' }); }
+function callCabo() { initAudio(); socket.emit('call_cabo'); }
 function cardClicked(targetPlayerIdx, cardId) {
     initAudio();
     socket.emit('click_card', {
@@ -933,8 +959,8 @@ function cardClicked(targetPlayerIdx, cardId) {
 }
 
 function getPowerClient(rank) {
-    if (['7', '8'].includes(rank)) return '自分のカードを1枚見る';
-    if (['9', '10'].includes(rank)) return '相手のカードを1枚見る';
+    if (['7', '8'].includes(rank)) return '自分のカード1枚を見る';
+    if (['9', '10'].includes(rank)) return '相手のカード1枚を見る';
     if (rank === 'J') return '別プレイヤーの2枚を見ずに交換';
     if (rank === 'Q') return '別プレイヤーの2枚を見たら必ず交換';
     return null;
@@ -946,10 +972,8 @@ function animateMove(fromEl, toEl, content) {
     const r2 = toEl.getBoundingClientRect();
     const flyer = document.createElement('div');
     flyer.className = 'flying-card';
-    flyer.style.width = r1.width + 'px';
-    flyer.style.height = r1.height + 'px';
-    flyer.style.left = r1.left + 'px';
-    flyer.style.top = r1.top + 'px';
+    flyer.style.width = r1.width + 'px'; flyer.style.height = r1.height + 'px';
+    flyer.style.left = r1.left + 'px'; flyer.style.top = r1.top + 'px';
     flyer.innerHTML = content;
     document.body.appendChild(flyer);
     requestAnimationFrame(() => {
@@ -988,7 +1012,7 @@ function showModalCustom(card, msg, acts) {
     });
     document.getElementById('modal-msg').innerText = msg;
     document.getElementById('modal-body').innerHTML =
-        `<div class="card ${getColor(card.suit)}" style="margin:10px auto; pointer-events:none;"><div>${card.rank}</div><div>${card.suit}</div></div><div style="font-size:12px; color:#546e7a;">点数: ${card.value}点</div>`;
+        `<div class="card ${getColor(card.suit)}" style="margin:8px auto; pointer-events:none;"><div>${card.rank}</div><div>${card.suit}</div></div><div style="font-size:12px; color:#546e7a;">点数: ${card.value}点</div>`;
     document.getElementById('modal-overlay').style.display = 'flex';
 }
 
@@ -998,15 +1022,23 @@ function showConfirm(msg, cb) {
     const b = document.getElementById('modal-btns');
     b.innerHTML = '';
     const y = document.createElement('button');
-    y.innerText = 'はい';
-    y.onclick = () => cb(true);
+    y.innerText = 'はい'; y.onclick = () => cb(true);
     const n = document.createElement('button');
-    n.innerText = 'いいえ';
-    n.className = 'btn-secondary';
-    n.onclick = () => cb(false);
+    n.innerText = 'いいえ'; n.className = 'btn-secondary'; n.onclick = () => cb(false);
     b.append(y, n);
     document.getElementById('modal-overlay').style.display = 'flex';
 }
+
+function openHistoryModal() {
+    const body = document.getElementById('history-modal-body');
+    if (!G || !G.history || G.history.length === 0) {
+        body.innerHTML = '<div class="hist-row">まだ履歴はありません</div>';
+    } else {
+        body.innerHTML = G.history.map(h => `<div class="hist-row">${h}</div>`).join('');
+    }
+    document.getElementById('history-overlay').style.display = 'flex';
+}
+function closeHistoryModal() { document.getElementById('history-overlay').style.display = 'none'; }
 
 function openRulesModal() {
     const mode = G ? G.scoringMode : document.getElementById('scoring-mode').value;
@@ -1030,10 +1062,7 @@ function openRulesModal() {
     `;
     document.getElementById('rules-overlay').style.display = 'flex';
 }
-
-function closeRulesModal() {
-    document.getElementById('rules-overlay').style.display = 'none';
-}
+function closeRulesModal() { document.getElementById('rules-overlay').style.display = 'none'; }
 </script>
 </body>
 </html>
