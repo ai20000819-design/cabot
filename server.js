@@ -1614,6 +1614,11 @@ function handleDiscardDrawn(room, pIdx) {
     room.drawnCard = null;
     room.drawnFromDiscard = false;
     broadcastEvent(room, 'se', { type: 'draw' });
+    broadcastEvent(room, 'anim_move', {
+        from: { type: 'deck' },
+        to: { type: 'discard' },
+        card: { suit: card.suit, rank: card.rank, value: card.value }
+    });
     addHistory(room, `${room.players[pIdx].name}: [${getCardStr(card)}] を捨てた`);
 
     const pow = getPower(card);
