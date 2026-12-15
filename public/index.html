@@ -150,10 +150,10 @@
         .hud-btn:hover { background: rgba(255,255,255,0.2); transform: none; }
 
         /* --- メインゲーム盤面（CSS Gridで絶対重ならない） --- */
-        #game-area {
+#game-area {
             display: grid;
             grid-template-rows: auto 1fr auto auto;
-            grid-template-columns: auto 1fr auto;
+            grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
             grid-template-areas:
                 "top    top    top"
                 "left   center right"
@@ -177,16 +177,17 @@
         .player-area {
             display: flex; flex-direction: column; align-items: center; justify-content: center;
             padding: 5px 6px; border-radius: 12px; transition: background 0.3s, box-shadow 0.3s;
+            border: 1px solid transparent;
         }
         .player-area.active-turn {
             background: rgba(255, 255, 255, 0.05);
             box-shadow: 0 0 14px rgba(255, 235, 59, 0.65), inset 0 0 4px var(--highlight-color);
             border: 1px solid var(--highlight-color);
         }
-        #p0 { grid-area: bottom; justify-self: center; }
-        #p1 { grid-area: left; align-self: center; }
+#p0 { grid-area: bottom; justify-self: center; }
+        #p1 { grid-area: left; align-self: center; justify-self: start; max-width: 100%; }
         #p2 { grid-area: top; justify-self: center; }
-        #p3 { grid-area: right; align-self: center; }
+        #p3 { grid-area: right; align-self: center; justify-self: end; max-width: 100%; }
 
         .hand { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
         #p1 .hand, #p3 .hand {
@@ -200,12 +201,13 @@
             background: var(--highlight-color); color: #333;
             font-size: 10px; font-weight: bold; padding: 1px 7px; border-radius: 10px;
             margin-bottom: 3px; opacity: 0; transition: opacity 0.2s;
+            min-height: 16px; line-height: 14px; min-width: 72px; text-align: center;
         }
         .active-turn .turn-badge { opacity: 1; }
         .player-name {
             font-size: 11px; color: #cfd8dc; margin-top: 3px;
             background: rgba(0,0,0,0.55); padding: 1px 7px; border-radius: 4px;
-            white-space: nowrap;
+            white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
         }
         .offline-tag { color: #ff5252; font-weight: bold; }
 
@@ -329,6 +331,7 @@
             gap: 8px;
             z-index: 50;
             max-width: 100%;
+            position: relative;
         }
         #turn-indicator {
             font-size: 13px; font-weight: bold; color: var(--highlight-color);
@@ -352,6 +355,8 @@
             display: none; align-items: center; gap: 10px;
             background: rgba(0, 0, 0, 0.88); border: 2px solid var(--accent-color);
             padding: 7px 12px; border-radius: 10px; max-width: 92vw;
+            position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+            white-space: nowrap; z-index: 60;
         }
         #exchange-preview-text { font-size: 12px; color: #eceff1; text-align: left; }
 
@@ -362,7 +367,7 @@
             justify-content: center;
             align-items: center;
             gap: 10px;
-            min-height: 36px;
+            height: 38px;
             padding: 0 8px;
             z-index: 200;
         }
@@ -566,6 +571,7 @@ const socket = io();
 let G = null;
 let MSG_TIMER = null;
 let FLYING_HIDE_IDS = new Set();
+let PENDING_DISCARD_IDS = new Set();
 let HAS_CONNECTED_ONCE = false;
 
 function updateServerStatus(status) {
@@ -754,6 +760,8 @@ socket.on('anim_error', (data) => {
 });
 
 socket.on('anim_move', (data) => {
+    const delay = data.delay || 0;
+    const totalDur = delay + 680;
     const getElByTarget = (t) => {
         if (!t) return null;
         if (t.type === 'deck') return document.getElementById('deck-pile');
@@ -772,19 +780,32 @@ socket.on('anim_move', (data) => {
             FLYING_HIDE_IDS.delete(data.hideCardId);
             const el = document.querySelector(`[data-card-id="${data.hideCardId}"]`);
             if (el) el.style.visibility = 'visible';
-        }, 680);
+        }, totalDur);
+    }
+    if (data.discardCardId) {
+        PENDING_DISCARD_IDS.add(data.discardCardId);
+        setTimeout(() => {
+            PENDING_DISCARD_IDS.delete(data.discardCardId);
+            renderDiscardPile();
+        }, totalDur);
     }
     const fromEl = getElByTarget(data.from);
     const toEl = getElByTarget(data.to);
     if (!fromEl || !toEl) return;
+    const r1 = fromEl.getBoundingClientRect();
+    const r2 = toEl.getBoundingClientRect();
+    const isAreaFallback = toEl.classList.contains('player-area');
     let content = '';
     if (data.card) {
-        content = `<div class="card ${getColor(data.card.suit)}" style="width:100%;height:100%;border-radius:6px;display:flex;flex-direction:column;justify-content:center;align-items:center;background:white;"><div>${data.card.rank}</div><div>${data.card.suit}</div></div>`;
+        const fs = Math.max(10, Math.round(r1.width * 0.27));
+        content = `<div class="card ${getColor(data.card.suit)}" style="width:100%;height:100%;border-radius:6px;font-size:${fs}px;display:flex;flex-direction:column;justify-content:center;align-items:center;background:white;"><div>${data.card.rank}</div><div>${data.card.suit}</div></div>`;
     } else {
         const b = data.borderColor || '#e3f2fd';
         content = `<div class="card-back" style="width:100%;height:100%;border-radius:6px;border:2px solid ${b};"></div>`;
     }
-    animateMove(fromEl, toEl, content);
+    const launch = () => animateMoveRect(r1, r2, content, !isAreaFallback);
+    if (delay > 0) setTimeout(launch, delay);
+    else launch();
 });
 
 socket.on('anim_swap', (data) => {
@@ -797,27 +818,31 @@ socket.on('anim_swap', (data) => {
     const c1 = el1.cloneNode(true);
     const c2 = el2.cloneNode(true);
     const baseClass = data.isAbility ? 'flying-card magic-swap' : 'flying-card';
-    [c1, c2].forEach(c => {
-        c.className = baseClass; c.style.margin = '0';
-        c.style.width = r1.width + 'px'; c.style.height = r1.height + 'px';
-    });
+    c1.className = baseClass; c1.style.margin = '0';
+    c1.style.width = r1.width + 'px'; c1.style.height = r1.height + 'px';
     c1.style.left = r1.left + 'px'; c1.style.top = r1.top + 'px';
+    c2.className = baseClass; c2.style.margin = '0';
+    c2.style.width = r2.width + 'px'; c2.style.height = r2.height + 'px';
     c2.style.left = r2.left + 'px'; c2.style.top = r2.top + 'px';
     document.body.appendChild(c1); document.body.appendChild(c2);
     el1.style.visibility = 'hidden'; el2.style.visibility = 'hidden';
+    const dx = (r2.left + r2.width / 2) - (r1.left + r1.width / 2);
+    const dy = (r2.top + r2.height / 2) - (r1.top + r1.height / 2);
+    const sx1 = r1.width > 0 ? (r2.width / r1.width) : 1;
+    const sy1 = r1.height > 0 ? (r2.height / r1.height) : 1;
+    const sx2 = r2.width > 0 ? (r1.width / r2.width) : 1;
+    const sy2 = r2.height > 0 ? (r1.height / r2.height) : 1;
     requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-            c1.style.transform = `translate(${r2.left - r1.left}px, ${r2.top - r1.top}px) scale(1.15)`;
-            c2.style.transform = `translate(${r1.left - r2.left}px, ${r1.top - r2.top}px) scale(1.15)`;
+            c1.style.transform = `translate(${dx}px, ${dy}px) scale(${sx1}, ${sy1})`;
+            c2.style.transform = `translate(${-dx}px, ${-dy}px) scale(${sx2}, ${sy2})`;
         });
     });
     setTimeout(() => {
         c1.remove(); c2.remove();
         el1.style.visibility = 'visible'; el2.style.visibility = 'visible';
     }, data.isAbility ? 900 : 650);
-});
-
-function getSeatId(playerIdx) {
+});function getSeatId(playerIdx) {
     if (!G) return 'p0';
     const n = G.players.length;
     const rel = (playerIdx - G.myIndex + n) % n;
@@ -828,12 +853,26 @@ function getSeatId(playerIdx) {
 
 function getColor(s) { return (s === '♥' || s === '♦') ? 'red' : 'black'; }
 
+function renderDiscardPile() {
+    if (!G) return;
+    const discardEl = document.getElementById('discard-pile');
+    if (!discardEl) return;
+    let displayCard = G.topDiscard;
+    if (displayCard && PENDING_DISCARD_IDS.has(displayCard.id)) {
+        displayCard = G.underDiscard || null;
+    }
+    discardEl.innerHTML = displayCard ?
+        `<div class="card ${getColor(displayCard.suit)}"><div>${displayCard.rank}</div><div>${displayCard.suit}</div></div>` : '';
+}
+
 function renderAll() {
     if (!G) return;
     const setupScreen = document.getElementById('setup-screen');
     const resultScreen = document.getElementById('result-screen');
 
     if (G.phase === 'LOBBY') {
+        FLYING_HIDE_IDS.clear();
+        PENDING_DISCARD_IDS.clear();
         setupScreen.style.display = 'flex';
         resultScreen.style.display = 'none';
         document.getElementById('home-panel').style.display = 'none';
@@ -862,10 +901,8 @@ function renderAll() {
     document.getElementById('room-pill').innerText = G.roomCode;
     document.getElementById('scoreboard-mini').innerText = `R ${G.round}/${G.maxRounds}`;
 
-    const top = G.topDiscard;
     const discardEl = document.getElementById('discard-pile');
-    discardEl.innerHTML = top ?
-        `<div class="card ${getColor(top.suit)}"><div>${top.rank}</div><div>${top.suit}</div></div>` : '';
+    renderDiscardPile();
 
     const deckEl = document.getElementById('deck-pile');
     document.getElementById('deck-label').innerText = `山札 (${G.deckCount})`;
@@ -924,7 +961,7 @@ function renderAll() {
         if (p.idx === G.turnIdx && G.phase === 'PLAYING') badgeText = (p.idx === G.myIndex) ? 'YOUR TURN' : 'THINKING';
         if (G.caboCaller === p.idx) badgeText = 'CABO!';
 
-        let h = `<div class="turn-badge">${badgeText}</div><div class="hand">`;
+        let h = `<div class="turn-badge">${badgeText || '&nbsp;'}</div><div class="hand">`;
         p.cards.forEach((cObj, slotIdx) => {
             let cls = 'card ' + (cObj.visible && cObj.card ? getColor(cObj.card.suit) : 'card-back');
             if (isGiftMe && p.idx === G.myIndex) cls += ' select-pulse';
@@ -1044,19 +1081,21 @@ function getPowerClient(rank) {
     return null;
 }
 
-function animateMove(fromEl, toEl, content) {
-    if (!fromEl || !toEl) return;
-    const r1 = fromEl.getBoundingClientRect();
-    const r2 = toEl.getBoundingClientRect();
+function animateMoveRect(r1, r2, content, matchTargetSize = true) {
+    if (!r1 || !r2) return;
     const flyer = document.createElement('div');
     flyer.className = 'flying-card';
     flyer.style.width = r1.width + 'px'; flyer.style.height = r1.height + 'px';
     flyer.style.left = r1.left + 'px'; flyer.style.top = r1.top + 'px';
     flyer.innerHTML = content;
     document.body.appendChild(flyer);
+    const dx = (r2.left + r2.width / 2) - (r1.left + r1.width / 2);
+    const dy = (r2.top + r2.height / 2) - (r1.top + r1.height / 2);
+    const sx = (matchTargetSize && r1.width > 0) ? (r2.width / r1.width) : 1;
+    const sy = (matchTargetSize && r1.height > 0) ? (r2.height / r1.height) : 1;
     requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-            flyer.style.transform = `translate(${r2.left - r1.left}px, ${r2.top - r1.top}px)`;
+            flyer.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
         });
     });
     setTimeout(() => flyer.remove(), 680);
