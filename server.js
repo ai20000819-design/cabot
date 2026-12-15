@@ -1614,14 +1614,21 @@ function handleDiscardDrawn(room, pIdx) {
     room.drawnCard = null;
     room.drawnFromDiscard = false;
     broadcastEvent(room, 'se', { type: 'draw' });
-    broadcastEvent(room, 'anim_move', {
-        from: { type: 'deck' },
-        to: { type: 'discard' },
-        card: { suit: card.suit, rank: card.rank, value: card.value }
-    });
     addHistory(room, `${room.players[pIdx].name}: [${getCardStr(card)}] を捨てた`);
 
     const pow = getPower(card);
+    // 能力なしなら全員に、能力ありなら「確認モーダルが出る本人以外」にアニメーションを送る
+    room.players.forEach((p, idx) => {
+        if (!p.isCpu && p.socketId) {
+            if (pow && idx === pIdx) return;
+            io.to(p.socketId).emit('anim_move', {
+                from: { type: 'deck' },
+                to: { type: 'discard' },
+                card: { suit: card.suit, rank: card.rank, value: card.value }
+            });
+        }
+    });
+
     if (pow) {
         room.pendingPower = { rank: card.rank, t: pow.t, desc: pow.desc };
         room.subState = 'POWER_CONFIRM';
@@ -1630,7 +1637,6 @@ function handleDiscardDrawn(room, pIdx) {
         finishTurn(room);
     }
 }
-
 function handleTurnCardAction(room, actorIdx, targetIdx, slotIdx) {
     const targetPlayer = room.players[targetIdx];
 
