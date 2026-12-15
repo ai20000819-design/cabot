@@ -60,6 +60,31 @@
         }
         h1, h2 { color: var(--highlight-color); margin-top: 0; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
 
+        .server-status {
+            display: inline-block;
+            font-size: 12px;
+            font-weight: bold;
+            padding: 5px 12px;
+            border-radius: 20px;
+            margin-bottom: 10px;
+            transition: all 0.25s;
+        }
+        .server-status.connected {
+            background: rgba(105, 240, 174, 0.15);
+            color: #69f0ae;
+            border: 1px solid rgba(105, 240, 174, 0.45);
+        }
+        .server-status.connecting {
+            background: rgba(255, 235, 59, 0.15);
+            color: #ffeb3b;
+            border: 1px solid rgba(255, 235, 59, 0.45);
+        }
+        .server-status.disconnected {
+            background: rgba(255, 82, 82, 0.18);
+            color: #ff8a80;
+            border: 1px solid rgba(255, 82, 82, 0.5);
+        }
+
         button {
             cursor: pointer; background: var(--highlight-color); border: none; color: #333;
             font-weight: bold; border-radius: 6px; padding: 10px 18px; font-size: 14px;
@@ -383,7 +408,8 @@
 <div id="setup-screen" class="overlay-screen">
     <div class="setup-box">
         <h1>CABOT ONLINE</h1>
-        <p style="color:#b0bec5; margin-top:-6px; font-size:13px;">サーバー管理型・完全非公開セキュリティ</p>
+        
+        <div id="server-status" class="server-status connecting">🟡 サーバー起動・接続中…（最大1分ほどかかります）</div>
 
         <div id="home-panel">
             <div class="form-section">
@@ -403,14 +429,14 @@
                         </select>
                     </label>
                     <label>ラウンド:
-                        <input type="number" id="round-count" value="3" min="1" max="10" style="width:48px;">
+                        <input type="number" id="round-count" value="3" min="1" max="10" style="width:72px;">
                     </label>
                 </div>
                 <div class="form-row">
                     <label>絵札点数:
                         <select id="scoring-mode">
                             <option value="ten" selected>標準 (J・Q・黒K = 10点)</option>
-                            <option value="face">ハイリスク (J=11 / Q=12 / 黒K=13)</option>
+                            <option value="face">数字通り (J=11 / Q=12 / 黒K=13)</option>
                         </select>
                     </label>
                 </div>
@@ -540,6 +566,43 @@ const socket = io();
 let G = null;
 let MSG_TIMER = null;
 let FLYING_HIDE_IDS = new Set();
+let HAS_CONNECTED_ONCE = false;
+
+function updateServerStatus(status) {
+    const el = document.getElementById('server-status');
+    if (!el) return;
+    el.className = 'server-status ' + status;
+    if (status === 'connected') {
+        el.innerText = '🟢 サーバー接続済み';
+    } else if (status === 'connecting') {
+        el.innerText = '🟡 サーバー起動・接続中…（最大1分ほどかかります）';
+    } else {
+        el.innerText = '🔴 サーバー切断中・再接続しています…';
+    }
+}
+
+socket.on('connect', () => {
+    updateServerStatus('connected');
+    const err = document.getElementById('lobby-error');
+    if (err && err.innerText.includes('起動・接続中')) err.innerText = '';
+    if (HAS_CONNECTED_ONCE && G && G.phase !== 'LOBBY') {
+        showMessage('サーバーに再接続しました！', 2000);
+    }
+    HAS_CONNECTED_ONCE = true;
+});
+
+socket.on('connect_error', () => {
+    updateServerStatus('connecting');
+});
+
+socket.on('disconnect', () => {
+    updateServerStatus('disconnected');
+    if (G && G.phase !== 'LOBBY') {
+        showMessage('サーバーとの接続が切れました。再接続しています…', 0);
+    }
+});
+
+updateServerStatus(socket.connected ? 'connected' : 'connecting');
 
 function getPlayerToken() {
     let t = sessionStorage.getItem('cabot_player_token');
@@ -597,6 +660,10 @@ function createRoom() {
     initAudio();
     const err = document.getElementById('lobby-error');
     err.innerText = '';
+    if (!socket.connected) {
+        err.innerText = 'サーバーを起動・接続中です。緑色の「サーバー接続済み」になるまで少しお待ちください。';
+        return;
+    }
     socket.emit('create_room', {
         name: document.getElementById('player-name').value,
         maxPlayers: document.getElementById('player-count').value,
@@ -613,6 +680,10 @@ function joinRoom() {
     initAudio();
     const err = document.getElementById('lobby-error');
     err.innerText = '';
+    if (!socket.connected) {
+        err.innerText = 'サーバーを起動・接続中です。緑色の「サーバー接続済み」になるまで少しお待ちください。';
+        return;
+    }
     const code = document.getElementById('join-code').value.trim().toUpperCase();
     if (!code) { err.innerText = '部屋コードを入力してください'; return; }
     socket.emit('join_room', {
@@ -654,7 +725,14 @@ function fallbackCopy(text, cb) {
     cb();
 }
 
-function startOnlineGame() { initAudio(); socket.emit('start_game'); }
+function startOnlineGame() {
+    initAudio();
+    if (!socket.connected) {
+        alert('サーバーと再接続中です。少し待ってからもう一度押してください。');
+        return;
+    }
+    socket.emit('start_game');
+}
 function readyIntroPeek() { socket.emit('intro_ready'); }
 
 /* === Socket.IO 受信 === */
