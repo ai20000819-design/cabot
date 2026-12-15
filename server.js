@@ -128,6 +128,7 @@ function buildPayloadForPlayer(room, receiverIdx) {
     });
 
     const topDiscard = room.discard.length > 0 ? room.discard[room.discard.length - 1] : null;
+    const underDiscard = room.discard.length > 1 ? room.discard[room.discard.length - 2] : null;
     const isMyDrawn = (receiverIdx === room.turnIdx && room.drawnCard !== null);
 
     return {
@@ -146,6 +147,7 @@ function buildPayloadForPlayer(room, receiverIdx) {
         caboCaller: room.caboCaller,
         deckCount: room.deck.length,
         topDiscard: topDiscard ? { id: topDiscard.id, suit: topDiscard.suit, rank: topDiscard.rank, value: topDiscard.value } : null,
+        underDiscard: underDiscard ? { id: underDiscard.id, suit: underDiscard.suit, rank: underDiscard.rank, value: underDiscard.value } : null,
         myDrawnCard: isMyDrawn ? { id: room.drawnCard.id, suit: room.drawnCard.suit, rank: room.drawnCard.rank, value: room.drawnCard.value } : null,
         drawnFromDiscard: room.drawnFromDiscard,
         pendingPower: (receiverIdx === room.turnIdx && room.pendingPower) ? room.pendingPower : null,
@@ -584,15 +586,16 @@ function cpuTurn(room, p) {
         const card = p.hand[matchIdx];
         room.subState = 'BUSY';
         if (card.rank === topDiscard.rank) {
-            room.discard.push(card);
-            syncRemoveFromHand(room, p.idx, matchIdx);
-            broadcastState(room);
             broadcastEvent(room, 'se', { type: 'match' });
             broadcastEvent(room, 'anim_move', {
                 from: { type: 'hand', playerIdx: p.idx, slotIdx: matchIdx },
                 to: { type: 'discard' },
-                card: { suit: card.suit, rank: card.rank, value: card.value }
+                card: { suit: card.suit, rank: card.rank, value: card.value },
+                discardCardId: card.id
             });
+            room.discard.push(card);
+            syncRemoveFromHand(room, p.idx, matchIdx);
+            broadcastState(room);
             addHistory(room, `${p.name}: ${matchIdx + 1}番目[${getCardStr(card)}]でマッチ！`);
             broadcastEvent(room, 'toast', { msg: `${p.name} が ${matchIdx + 1}番目[${getCardStr(card)}]でマッチ！`, dur: 1800 });
 
@@ -668,27 +671,28 @@ function cpuMainAction(room, p) {
             const oldCard = p.hand[worstIdx];
             if (!taken || !oldCard) { finishTurn(room); return; }
 
+            broadcastEvent(room, 'se', { type: 'swap' });
+            broadcastEvent(room, 'anim_move', {
+                from: { type: 'discard' },
+                to: { type: 'hand', playerIdx: p.idx, slotIdx: worstIdx },
+                hideCardId: taken.id,
+                card: { suit: taken.suit, rank: taken.rank, value: taken.value }
+            });
+            broadcastEvent(room, 'anim_move', {
+                from: { type: 'hand', playerIdx: p.idx, slotIdx: worstIdx },
+                to: { type: 'discard' },
+                card: { suit: oldCard.suit, rank: oldCard.rank, value: oldCard.value },
+                discardCardId: oldCard.id,
+                delay: 250
+            });
+
             syncReplaceHand(room, p.idx, worstIdx, taken, true);
             room.discard.push(oldCard);
             addCardEffect(room, taken, 'just-changed', 1200);
             broadcastState(room);
-            broadcastEvent(room, 'se', { type: 'swap' });
-
-            broadcastEvent(room, 'anim_move', {
-                from: { type: 'discard' },
-                to: { type: 'hand', playerIdx: p.idx, slotIdx: worstIdx },
-                card: { suit: taken.suit, rank: taken.rank, value: taken.value }
-            });
-            addCpuTimer(room, () => {
-                broadcastEvent(room, 'anim_move', {
-                    from: { type: 'hand', playerIdx: p.idx, slotIdx: worstIdx },
-                    to: { type: 'discard' },
-                    card: { suit: oldCard.suit, rank: oldCard.rank, value: oldCard.value }
-                });
-            }, 250);
 
             addHistory(room, `${p.name}: 捨て札[${getCardStr(taken)}]⇄${worstIdx + 1}番目[${getCardStr(oldCard)}]`);
-            addCpuTimer(room, () => finishTurn(room), 900);
+            addCpuTimer(room, () => finishTurn(room), 950);
         }, 650);
         return;
     }
@@ -716,37 +720,39 @@ function cpuMainAction(room, p) {
                 const oldCard = p.hand[curWorstIdx];
                 if (!oldCard) { room.discard.push(drawn); finishTurn(room); return; }
 
+                broadcastEvent(room, 'se', { type: 'swap' });
+                broadcastEvent(room, 'anim_move', {
+                    from: { type: 'deck' },
+                    to: { type: 'hand', playerIdx: p.idx, slotIdx: curWorstIdx },
+                    hideCardId: drawn.id,
+                    card: null
+                });
+                broadcastEvent(room, 'anim_move', {
+                    from: { type: 'hand', playerIdx: p.idx, slotIdx: curWorstIdx },
+                    to: { type: 'discard' },
+                    card: { suit: oldCard.suit, rank: oldCard.rank, value: oldCard.value },
+                    discardCardId: oldCard.id,
+                    delay: 250
+                });
+
                 syncReplaceHand(room, p.idx, curWorstIdx, drawn, false);
                 room.discard.push(oldCard);
                 addCardEffect(room, drawn, 'just-changed', 1200);
                 broadcastState(room);
-                broadcastEvent(room, 'se', { type: 'swap' });
-
-                broadcastEvent(room, 'anim_move', {
-                    from: { type: 'deck' },
-                    to: { type: 'hand', playerIdx: p.idx, slotIdx: curWorstIdx },
-                    card: null
-                });
-                addCpuTimer(room, () => {
-                    broadcastEvent(room, 'anim_move', {
-                        from: { type: 'hand', playerIdx: p.idx, slotIdx: curWorstIdx },
-                        to: { type: 'discard' },
-                        card: { suit: oldCard.suit, rank: oldCard.rank, value: oldCard.value }
-                    });
-                }, 250);
 
                 addHistory(room, `${p.name}: ${curWorstIdx + 1}番目[${getCardStr(oldCard)}]を山札と交換`);
-                addCpuTimer(room, () => finishTurn(room), 900);
+                addCpuTimer(room, () => finishTurn(room), 950);
             }, 500);
         } else {
-            room.discard.push(drawn);
-            broadcastState(room);
             broadcastEvent(room, 'se', { type: 'draw' });
             broadcastEvent(room, 'anim_move', {
                 from: { type: 'deck' },
                 to: { type: 'discard' },
-                card: { suit: drawn.suit, rank: drawn.rank, value: drawn.value }
+                card: { suit: drawn.suit, rank: drawn.rank, value: drawn.value },
+                discardCardId: drawn.id
             });
+            room.discard.push(drawn);
+            broadcastState(room);
             addHistory(room, `${p.name}: ドロー即捨て [${getCardStr(drawn)}]`);
 
             addCpuTimer(room, () => {
@@ -974,15 +980,16 @@ function executeCpuInterruptMatch(room, pIdx, cIdx) {
     }
     room.subState = 'BUSY';
 
-    room.discard.push(card);
-    syncRemoveFromHand(room, p.idx, cIdx);
-    broadcastState(room);
     broadcastEvent(room, 'se', { type: 'match' });
     broadcastEvent(room, 'anim_move', {
         from: { type: 'hand', playerIdx: p.idx, slotIdx: cIdx },
         to: { type: 'discard' },
-        card: { suit: card.suit, rank: card.rank, value: card.value }
+        card: { suit: card.suit, rank: card.rank, value: card.value },
+        discardCardId: card.id
     });
+    room.discard.push(card);
+    syncRemoveFromHand(room, p.idx, cIdx);
+    broadcastState(room);
     addHistory(room, `${p.name}: ${cIdx + 1}番目[${getCardStr(card)}]で割り込み！`);
     broadcastEvent(room, 'toast', { msg: `${p.name} が ${cIdx + 1}番目[${getCardStr(card)}]で割り込みマッチ！`, dur: 1800 });
 
@@ -1046,25 +1053,27 @@ function executeCpuOpponentInterrupt(room, cpu, oppIdx, oppSlot) {
             return;
         }
 
-        room.discard.push(card);
-        syncRemoveFromHand(room, oppIdx, curOppIdx);
-        syncRemoveFromHand(room, cpu.idx, curGiftIdx);
-        syncInsertToHand(room, oppIdx, curOppIdx, giftCard, cpu.idx);
-        addCardEffect(room, giftCard, 'just-changed', 1200);
-
-        broadcastState(room);
         broadcastEvent(room, 'se', { type: 'match' });
         broadcastEvent(room, 'anim_move', {
             from: { type: 'hand', playerIdx: oppIdx, slotIdx: curOppIdx },
             to: { type: 'discard' },
-            card: { suit: card.suit, rank: card.rank, value: card.value }
+            card: { suit: card.suit, rank: card.rank, value: card.value },
+            discardCardId: card.id
         });
         broadcastEvent(room, 'anim_move', {
             from: { type: 'hand', playerIdx: cpu.idx, slotIdx: curGiftIdx },
             to: { type: 'hand', playerIdx: oppIdx, slotIdx: curOppIdx },
             hideCardId: giftCard.id,
-            card: null
+            card: null,
+            delay: 180
         });
+
+        room.discard.push(card);
+        syncRemoveFromHand(room, oppIdx, curOppIdx);
+        syncRemoveFromHand(room, cpu.idx, curGiftIdx);
+        syncInsertToHand(room, oppIdx, curOppIdx, giftCard, cpu.idx);
+        addCardEffect(room, giftCard, 'just-changed', 1200);
+        broadcastState(room);
 
         addHistory(room, `${cpu.name}→${opp.name}(${curOppIdx + 1}番): マッチ押し付け！`);
 
@@ -1536,14 +1545,15 @@ io.on('connection', (socket) => {
             if (wasBetweenTurns) { clearTimeout(room.nextTurnTimer); room.nextTurnTimer = null; }
             if (wasCpuTurnIdle) { clearCpuTimers(room); }
 
-            room.discard.push(clickedCard);
-            syncRemoveFromHand(room, targetPlayerIdx, slotIdx);
             broadcastEvent(room, 'se', { type: 'match' });
             broadcastEvent(room, 'anim_move', {
                 from: { type: 'hand', playerIdx: targetPlayerIdx, slotIdx },
                 to: { type: 'discard' },
-                card: { suit: clickedCard.suit, rank: clickedCard.rank, value: clickedCard.value }
+                card: { suit: clickedCard.suit, rank: clickedCard.rank, value: clickedCard.value },
+                discardCardId: clickedCard.id
             });
+            room.discard.push(clickedCard);
+            syncRemoveFromHand(room, targetPlayerIdx, slotIdx);
 
             if (targetPlayerIdx === actorIdx) {
                 addHistory(room, `${targetPlayer.name}: ${slotIdx + 1}番目[${getCardStr(clickedCard)}]でマッチ！`);
@@ -1624,7 +1634,8 @@ function handleDiscardDrawn(room, pIdx) {
             io.to(p.socketId).emit('anim_move', {
                 from: { type: 'deck' },
                 to: { type: 'discard' },
-                card: { suit: card.suit, rank: card.rank, value: card.value }
+                card: { suit: card.suit, rank: card.rank, value: card.value },
+                discardCardId: card.id
             });
         }
     });
@@ -1647,6 +1658,13 @@ function handleTurnCardAction(room, actorIdx, targetIdx, slotIdx) {
         }
         const old = targetPlayer.hand[slotIdx];
         const newCard = room.drawnCard;
+        broadcastEvent(room, 'se', { type: 'swap' });
+        broadcastEvent(room, 'anim_move', {
+            from: { type: 'hand', playerIdx: actorIdx, slotIdx },
+            to: { type: 'discard' },
+            card: { suit: old.suit, rank: old.rank, value: old.value },
+            discardCardId: old.id
+        });
         syncReplaceHand(room, actorIdx, slotIdx, newCard, room.drawnFromDiscard);
         room.discard.push(old);
         room.drawnCard = null;
@@ -1654,12 +1672,6 @@ function handleTurnCardAction(room, actorIdx, targetIdx, slotIdx) {
         room.subState = 'BUSY';
         addCardEffect(room, newCard, 'just-changed', 1200);
         broadcastState(room);
-        broadcastEvent(room, 'se', { type: 'swap' });
-        broadcastEvent(room, 'anim_move', {
-            from: { type: 'hand', playerIdx: actorIdx, slotIdx },
-            to: { type: 'discard' },
-            card: { suit: old.suit, rank: old.rank, value: old.value }
-        });
         addHistory(room, `${targetPlayer.name}: ${slotIdx + 1}番目[${getCardStr(old)}]を捨てて交換`);
         addRoomTimer(room, () => finishTurn(room), 700);
         return;
