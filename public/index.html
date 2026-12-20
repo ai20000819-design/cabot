@@ -572,6 +572,7 @@ let G = null;
 let MSG_TIMER = null;
 let FLYING_HIDE_IDS = new Set();
 let PENDING_DISCARD_IDS = new Set();
+let DISPLAYED_DISCARD_ID = null; 
 let HAS_CONNECTED_ONCE = false;
 
 function updateServerStatus(status) {
@@ -858,13 +859,21 @@ function renderDiscardPile() {
     const discardEl = document.getElementById('discard-pile');
     if (!discardEl) return;
     let displayCard = G.topDiscard;
-    if (displayCard && PENDING_DISCARD_IDS.has(displayCard.id)) {
+    if (G.discardTail && G.discardTail.length > 0) {
+        displayCard = null;
+        for (let i = G.discardTail.length - 1; i >= 0; i--) {
+            if (!PENDING_DISCARD_IDS.has(G.discardTail[i].id)) {
+                displayCard = G.discardTail[i];
+                break;
+            }
+        }
+    } else if (displayCard && PENDING_DISCARD_IDS.has(displayCard.id)) {
         displayCard = G.underDiscard || null;
     }
+    DISPLAYED_DISCARD_ID = displayCard ? displayCard.id : null;
     discardEl.innerHTML = displayCard ?
         `<div class="card ${getColor(displayCard.suit)}"><div>${displayCard.rank}</div><div>${displayCard.suit}</div></div>` : '';
 }
-
 function renderAll() {
     if (!G) return;
     const setupScreen = document.getElementById('setup-screen');
@@ -1069,7 +1078,7 @@ function cardClicked(targetPlayerIdx, cardId) {
     socket.emit('click_card', {
         targetPlayerIdx,
         cardId,
-        expectedTopId: (G && G.topDiscard) ? G.topDiscard.id : null
+        expectedTopId: DISPLAYED_DISCARD_ID || 'EMPTY'
     });
 }
 
@@ -1175,7 +1184,7 @@ function openRulesModal() {
         ・<b>Q</b>: 異なるプレイヤーの2枚を見たら必ず交換</p>
         <p style="margin-bottom:0;"><b>【CABOと上がり】</b><br>
         ・手札が0枚でラウンド終了（<b>-5点</b>）<br>
-        ・CABO宣言後、他全員より<b>厳密に最小</b>なら <b>-10点</b>（0枚時は-5点のみ）、同点以上がいれば失敗で <b>+20点</b>。</p>
+        ・CABO宣言後、手札0枚で上がれば無条件で <b>-5点</b>。それ以外は他全員より<b>厳密に最小</b>なら <b>-10点</b>、同点以上がいれば失敗で <b>+20点</b>。</p>
     `;
     document.getElementById('rules-overlay').style.display = 'flex';
 }
